@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Social Media App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="auth-box" class="card">
+        <h2>Welcome to MiniMedia</h2>
+        <p class="auth-subtitle">Log in or create a new account to get started.</p>
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <div class="flex-group">
+            <button onclick="auth('login')">Log In</button>
+            <button onclick="auth('register')" class="btn-success">Create New Account</button>
+        </div>
+    </div>
+
+    <div id="feed-box" class="hidden">
+        <div class="card banner-card">
+            <div>
+                <button onclick="viewHome()" class="btn-secondary btn-sm">🏠 Home Feed</button>
+                <button onclick="viewProfile(currentUsername)" class="btn-secondary btn-sm">👤 My Profile</button>
+            </div>
+            <button onclick="logout()" class="btn-secondary btn-sm btn-danger">Logout</button>
+        </div>
+
+        <div id="profile-header" class="card hidden">
+            <div class="profile-layout">
+                <div id="profile-avatar" class="avatar-large"></div>
+                <div class="profile-info">
+                    <div class="profile-name-row">
+                        <h2 id="profile-name">@username</h2>
+                        <button id="follow-btn" onclick="toggleFollow()" class="btn-success btn-sm">Follow</button>
+                    </div>
+                    <div class="stats-group">
+                        <div>Followers: <strong id="follower-count">0</strong></div>
+                        <div>Following: <strong id="following-count">0</strong></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="post-composer" class="card">
+            <textarea id="post-content" placeholder="What's on your mind?"></textarea>
+            <button onclick="createPost()">Post</button>
+        </div>
+
+        <div id="feed"></div>
+    </div>
+    
+</div>
+
+<script>
+    const API_URL = 'http://localhost:3000/api';
+    let token = localStorage.getItem('token');
+    let currentUsername = localStorage.getItem('username');
+    let viewedProfileUser = ''; 
+
+    if (token) showFeed();
+
+    function showFeed() {
+        document.getElementById('auth-box').classList.add('hidden');
+        document.getElementById('feed-box').classList.remove('hidden');
+        viewHome();
+    }
+
+    function logout() {
+        localStorage.clear();
+        location.reload();
+    }
+
+    async function auth(type) {
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        if (!username || !password) return alert('Please fill in all fields.');
+
+        try {
+            const response = await fetch(`${API_URL}/${type}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error);
+
+            if (type === 'login') {
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('username', data.username);
+                token = data.token;
+                currentUsername = data.username;
+                showFeed();
+            } else {
+                alert('Account created successfully! You can now log in.');
+            }
+        } catch (error) { alert(error.message); }
+    }
+
+    function viewHome() {
+        viewedProfileUser = '';
+        document.getElementById('profile-header').classList.add('hidden');
+        document.getElementById('post-composer').classList.remove('hidden');
+        loadPosts(`${API_URL}/posts`);
+    }
+
+    async function viewProfile(username) {
+        viewedProfileUser = username;
+        document.getElementById('post-composer').classList.add('hidden');
+        document.getElementById('profile-header').classList.remove('hidden');
+        
+        document.getElementById('profile-name').innerText = `@${username}`;
+        
+        // Generate profile photo initials icon (e.g., "R" for racha)
+        const avatarEl = document.getElementById('profile-avatar');
+        avatarEl.innerText = username.charAt(0).toUpperCase();
+
+        const followBtn = document.getElementById('follow-btn');
+        if (username === currentUsername) {
+            followBtn.classList.add('hidden');
+        } else {
+            followBtn.classList.remove('hidden');
+            checkIfFollowing(username);
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/users/${username}`);
+            const data = await response.json();
+            
+            document.getElementById('follower-count').innerText = data.profile.followers;
+            document.getElementById('following-count').innerText = data.profile.following;
+
+            renderPosts(data.posts);
+        } catch (e) { console.error(e); }
+    }
+
+    async function checkIfFollowing(username) {
+        const response = await fetch(`${API_URL}/users/${username}/is-following`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await response.json();
+        const btn = document.getElementById('follow-btn');
+        if (data.isFollowing) {
+            btn.innerText = 'Unfollow';
+            btn.style.background = '#ced4da';
+            btn.style.color = '#333';
+        } else {
+            btn.innerText = 'Follow';
+            btn.style.background = '#1877f2';
+            btn.style.color = 'white';
+        }
+    }
+
+    async function toggleFollow() {
+        await fetch(`${API_URL}/users/${viewedProfileUser}/follow`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        viewProfile(viewedProfileUser);
+    }
+
+    async function loadPosts(url) {
+        try {
+            const response = await fetch(url);
+            const posts = await response.json();
+            renderPosts(posts);
+        } catch (error) { console.error(error); }
+    }
+
+    function renderPosts(posts) {
+        const feed = document.getElementById('feed');
+        feed.innerHTML = '';
+        if (posts.length === 0) {
+            feed.innerHTML = '<div class="card" style="color:gray; text-align:center;">No posts to show yet.</div>';
+            return;
+        }
+
+        posts.forEach(post => {
+            const initial = post.username.charAt(0).toUpperCase();
+            const postEl = document.createElement('div');
+            postEl.className = 'card';
+            postEl.innerHTML = `
+                <div class="post-user-row">
+                    <div class="avatar-small">${initial}</div>
+                    <div class="post-header" onclick="viewProfile('${post.username}')">@${post.username}</div>
+                </div>
+                <div class="post-content">${post.content}</div>
+                
+                <div class="post-actions">
+                    <button onclick="likePost(${post.id})" class="btn-secondary">👍 Like (${post.likesCount})</button>
+                </div>
+                
+                <div class="comment-section">
+                    <div id="comments-${post.id}">
+                        ${post.comments.map(c => {
+                            const cInitial = c.username.charAt(0).toUpperCase();
+                            return `
+                                <div class="comment-wrapper">
+                                    <div class="avatar-mini">${cInitial}</div>
+                                    <div class="comment">
+                                        <span onclick="viewProfile('${c.username}')">@${c.username}:</span> ${c.content}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    <div class="flex-group">
+                        <input type="text" id="input-${post.id}" placeholder="Write a comment..." class="comment-input">
+                        <button onclick="addComment(${post.id})">Send</button>
+                    </div>
+                </div>
+            `;
+            feed.appendChild(postEl);
+        });
+    }
+
+    async function createPost() {
+        const content = document.getElementById('post-content').value.trim();
+        if (!content) return;
+        await fetch(`${API_URL}/posts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ content })
+        });
+        document.getElementById('post-content').value = '';
+        viewHome();
+    }
+
+    async function likePost(postId) {
+        if (!token) return alert('Log in first.');
+        await fetch(`${API_URL}/posts/${postId}/like`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        refreshFeedView();
+    }
+
+    async function addComment(postId) {
+        if (!token) return alert('Log in first.');
+        const input = document.getElementById(`input-${postId}`);
+        const content = input.value.trim();
+        if (!content) return;
+
+        await fetch(`${API_URL}/posts/${postId}/comment`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ content })
+        });
+        input.value = '';
+        refreshFeedView();
+    }
+
+    function refreshFeedView() {
+        if (viewedProfileUser) {
+            viewProfile(viewedProfileUser);
+        } else {
+            viewHome();
+        }
+    }
+</script>
+</body>
+</html>
