@@ -1,0 +1,75 @@
+# Mini Social Media App
+
+A full-stack Mini Social Media Application built using HTML, CSS, JavaScript, Node.js, Express.js, and SQLite.
+
+## Features
+
+- User Registration
+- User Login
+- Create Posts
+- View Posts Feed
+- Like Posts
+- Comment on Posts
+- SQLite Database Integration
+- Responsive User Interface
+
+## Technologies Used
+
+### Frontend
+- HTML
+- CSS
+- JavaScript
+
+### Backend
+- Node.js
+- Express.js
+
+### Database
+- SQLite
+
+## Project Structure
+
+```
+mini-social-media-app/
+│
+├── backend/
+│   ├── server.js
+│   ├── database.db
+│   └── routes/
+│
+├── index.html
+├── style.css
+├── script.js
+├── package.json
+└── README.md
+```
+
+## Installation
+
+1. Clone the repository
+
+```bash
+git clone https://github.com/tejaanuhyaracha/mini-social-media-app.git
+```
+
+2. Install dependencies
+
+```bash
+npm install
+```
+
+3. Start the server
+
+```bash
+node backend/server.js
+```
+
+4. Open the application in your browser
+
+```
+http://localhost:3000
+```
+
+## Author
+
+Teja Anuhya Racha
